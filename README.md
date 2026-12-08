@@ -20,7 +20,7 @@ This flake provides:
 {
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    kept.url = "github:YOURUSER/kept-nix";
+    kept.url = "github:dartadaar/kept-nix";
   };
 
   outputs = { nixpkgs, kept, ... }: {
