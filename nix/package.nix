@@ -14,7 +14,7 @@
 }: let
   pnpm = pnpm_11;
 
-  version = "1.14.11";
+  version = "1.14.12";
 
   # System tools Kept shells out to at runtime (mirrors the Dockerfile's `os`
   # stage): restic for backups, the PostgreSQL 18 client for pg_dump/pg_restore,
@@ -33,7 +33,7 @@ in
       owner = "keptinventory";
       repo = "kept";
       rev = "v${version}";
-      hash = "sha256-m6f0vRsQ2zih+C5AHV79cTeP0xNvMgvjuarNMaXk24A=";
+      hash = "sha256-sIgdfNdiKY+arpQBvfyU1pfcS+ailfF/sC8FSGTyVFQ=";
     };
 
     nativeBuildInputs = [
@@ -47,7 +47,7 @@ in
       inherit (finalAttrs) pname version src;
       inherit pnpm;
       fetcherVersion = 5;
-      hash = "sha256-okkmFLfNSjlMmiwb98Q8H9f3BdILUzXAlhU698qcMVs=";
+      hash = "sha256-G6pJMOq6q0EDxNXDyLCzeghejJ37lgx5tgClJFb9M1Y=";
     };
 
     # NOTE: no autoPatchelfHook here. The native addons (sharp, @napi-rs/canvas,
