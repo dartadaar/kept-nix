@@ -31,7 +31,19 @@
 
       checks = eachSystem (pkgs: {
         kept = pkgs.kept;
-        vm-test = import ./nix/test.nix { inherit pkgs; };
+        runtime = pkgs.runCommand "kept-runtime-check"
+          { nativeBuildInputs = [ pkgs.nodejs_24 ]; } ''
+          export HOME="$TMPDIR"
+          "${pkgs.kept}/bin/kept" --help >/dev/null
+          cd "${pkgs.kept}/lib/kept/apps/server"
+          node -e 'require("sharp"); console.log("sharp ok")' >/dev/null
+          touch "$out"
+        '';
+        vm-test = import ./nix/test.nix { inherit pkgs; version = pkgs.kept.version; };
+      });
+
+      devShells = eachSystem (pkgs: {
+        default = pkgs.mkShell { packages = [ pkgs.nix-update ]; };
       });
     };
 }

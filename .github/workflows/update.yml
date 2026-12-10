@@ -1,0 +1,128 @@
+name: Update kept
+
+on:
+  schedule:
+    - cron: '37 5 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to update to (e.g. 1.14.13); empty = latest'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: kept-update
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  update:
+    name: Update + gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    outputs:
+      changed: ${{ steps.update.outputs.changed }}
+      version: ${{ steps.update.outputs.version }}
+      branch: ${{ steps.pr.outputs.branch }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: DeterminateSystems/nix-installer-action@v23
+
+      - uses: DeterminateSystems/magic-nix-cache-action@v14
+
+      - name: Detect and update
+        id: update
+        run: |
+          set -euo pipefail
+          old_version="$(nix eval --raw .#kept.version)"
+          args=(--flake kept)
+          if [[ -n "${{ inputs.version }}" ]]; then
+            args+=(--version "${{ inputs.version }}")
+          fi
+          nix develop .# --command nix-update "${args[@]}"
+          if git diff --quiet -- nix/package.nix; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Already up to date (${old_version})."
+          else
+            new_version="$(nix eval --raw .#kept.version)"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "version=${new_version}" >> "$GITHUB_OUTPUT"
+            echo "Updated ${old_version} -> ${new_version}."
+          fi
+
+      - name: Build + install check
+        id: build
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          nix build .#kept --no-link --print-out-paths
+          nix build .#checks.x86_64-linux.runtime --no-link
+
+      - name: Open PR
+        id: pr
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          version="${{ steps.update.outputs.version }}"
+          branch="update/kept-${version}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add nix/package.nix
+          git commit -m "kept: ${version}"
+          git push -u origin "$branch"
+          echo "branch=${branch}" >> "$GITHUB_OUTPUT"
+
+          existing="$(gh pr list --state open --head "$branch" --json number -q '.[0].number' || true)"
+          if [[ -n "$existing" ]]; then
+            echo "PR #${existing} already open; skipping."
+            exit 0
+          fi
+
+          gh pr create \
+            --title "kept: ${version}" \
+            --body "Automated update to [kept ${version}](https://github.com/keptinventory/kept/releases/tag/v${version})."
+
+      - name: Open issue on failure
+        id: issue
+        if: steps.build.outcome == 'failure'
+        run: |
+          set -euo pipefail
+          version="${{ steps.update.outputs.version }}"
+          title="kept v${version} update fails to build"
+          existing="$(gh issue list --state open --search "\"${title}\" in:title" --json number -q '.[0].number' || true)"
+          if [[ -n "$existing" ]]; then
+            echo "Issue #${existing} already open; skipping."
+            exit 0
+          fi
+
+          body="$(printf '%s\n\n%s\n%s' \
+            "The automated update to kept v${version} failed to build." \
+            "- Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            "- Upstream release: https://github.com/keptinventory/kept/releases/tag/v${version}")"
+          gh issue create --title "$title" --body "$body"
+
+  vm-test:
+    name: NixOS VM test
+    runs-on: ubuntu-latest
+    needs: update
+    if: needs.update.result == 'success' && needs.update.outputs.changed == 'true'
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.update.outputs.branch }}
+
+      - uses: DeterminateSystems/nix-installer-action@v23
+
+      - uses: DeterminateSystems/magic-nix-cache-action@v14
+
+      - run: nix build .#checks.x86_64-linux.vm-test --no-link

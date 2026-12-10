@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ pkgs, version, ... }:
 
 # NixOS VM test: boots a machine with services.kept enabled and asserts the
 # full startup lifecycle works — PostgreSQL 18 + pgvector, the `kept bootstrap`
@@ -39,7 +39,7 @@ pkgs.testers.nixosTest {
 
     # The server reports its version and readiness.
     version = machine.succeed("curl -fsS http://127.0.0.1:8080/version")
-    assert "1.14.10" in version, f"unexpected /version: {version}"
+    assert "${version}" in version, f"unexpected /version: {version}"
     machine.succeed("curl -fsS http://127.0.0.1:8080/readyz")
 
     # The web UI is served.
