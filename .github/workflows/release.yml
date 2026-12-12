@@ -1,0 +1,33 @@
+name: Release
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.event.pull_request.merged == true &&
+        startsWith(github.event.pull_request.head.ref, 'update/kept-')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: DeterminateSystems/nix-installer-action@v23
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(nix eval --raw .#kept.version)"
+          if gh release view "v${version}" >/dev/null 2>&1; then
+            echo "Release v${version} already exists; skipping."
+            exit 0
+          fi
+          gh release create "v${version}" \
+            --title "kept ${version}" \
+            --generate-notes
