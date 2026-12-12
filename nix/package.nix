@@ -14,7 +14,7 @@
 }: let
   pnpm = pnpm_11;
 
-  version = "1.14.14";
+  version = "1.14.15";
 
   # System tools Kept shells out to at runtime (mirrors the Dockerfile's `os`
   # stage): restic for backups, the PostgreSQL 18 client for pg_dump/pg_restore,
@@ -33,7 +33,7 @@ in
       owner = "keptinventory";
       repo = "kept";
       rev = "v${version}";
-      hash = "sha256-gfUCXhGZNL3iLZUwPoEes61deQ7bWNLwkhBPFkP7pIk=";
+      hash = "sha256-bR+aClottbTPWV6chuMFFePDW8+wAERkeriB4kgywrU=";
     };
 
     nativeBuildInputs = [
